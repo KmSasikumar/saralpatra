@@ -60,3 +60,7 @@ by the author. Open-source libraries listed above.
 ## Author
 Komma Sasikumar Yadav — B.Tech CSE graduate (July 2026), Vellore Institute
 of Technology. Solo entry.
+
+## Live
+- App: https://saralpatra.onrender.com (mirror: https://kmsasikumar.github.io/saralpatra/)
+- Demo video (62s): https://drive.google.com/file/d/14zZPIsZXdRIkagdT8TJWd_sxy0e2l5J7/view?usp=drivesdk
