@@ -1,0 +1,1 @@
+{"dependencies":{"next":"^15.3.0","pdfjs-dist":"^4.10.38","react":"^19.1.0","react-dom":"^19.1.0","tesseract.js":"^6.0.1"},"description":"SaralPatra — official documents explained in plain words, in your own language.","name":"saralpatra","private":true,"scripts":{"build":"next build","dev":"next dev","start":"next start","test":"node --test lib/*.test.mjs"},"version":"1.0.0"}
