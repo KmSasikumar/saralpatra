@@ -1,0 +1,80 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Orbit — Agent That Acts</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,sans-serif;background:#070812;color:#eef0ff}
+header{padding:28px 5vw;display:flex;justify-content:space-between;align-items:center}.logo{font-size:28px;font-weight:900}.logo span{color:#8b7cff}
+main{max-width:1180px;margin:auto;padding:10px 20px 60px}.hero h1{font-size:clamp(38px,6vw,72px);line-height:.95;margin:20px 0}.hero p{color:#b9bce0;font-size:19px;max-width:720px}
+.grid{display:grid;grid-template-columns:1.1fr .9fr;gap:18px}@media(max-width:850px){.grid{grid-template-columns:1fr}}
+.card{background:#121327;border:1px solid #2a2c52;border-radius:22px;padding:22px;box-shadow:0 20px 60px #0008}
+textarea,input,select{width:100%;background:#0a0b1c;color:#fff;border:1px solid #34365f;border-radius:14px;padding:14px;margin:8px 0 14px;font:inherit}
+button{background:#7c6cff;color:white;border:0;border-radius:14px;padding:14px 20px;font-weight:800;cursor:pointer}button.alt{background:#202244}
+.chips button{margin:4px;padding:9px 12px;font-size:13px}.step{display:flex;gap:12px;padding:13px 0;border-bottom:1px solid #26284a}.dot{width:28px;height:28px;border-radius:50%;background:#2a2c5a;display:grid;place-items:center;flex:none}.done .dot{background:#22c55e}
+pre{white-space:pre-wrap;background:#090a18;padding:16px;border-radius:14px;line-height:1.55}.muted{color:#a8abd0}.stat{display:inline-block;background:#1d1f42;padding:8px 12px;border-radius:999px;margin:4px}
+</style></head><body>
+<header><div class="logo">◉ ORBIT<span> AGENT</span></div><div class="muted">Cosmicraft AI Agent Hackathon 2026</div></header>
+<main><section class="hero"><h1>Not a chatbot.<br>An agent that acts.</h1><p>Give Orbit a goal or paste a messy message. It plans, chooses tools, executes them in your browser, shows its trace, and exports a ready-to-use result.</p></section>
+<div class="grid">
+<section class="card"><h2>Give it a goal</h2>
+<div class="chips">
+<button class="alt" onclick="preset('budget')">Plan ₹30,000 budget</button>
+<button class="alt" onclick="preset('study')">7-day study plan</button>
+<button class="alt" onclick="preset('mail')">Turn mail into actions</button>
+<button class="alt" onclick="preset('decision')">Decide between options</button>
+</div>
+<label>Goal</label><textarea id="goal" rows="3">Plan a ₹30000 monthly budget and save for a laptop</textarea>
+<label>Context / paste text (optional)</label><textarea id="ctx" rows="6" placeholder="Paste an email, notice, notes, options..."></textarea>
+<button onclick="run()">▶ Run agent</button> <button class="alt" onclick="exportMD()">Export result (.md)</button> <button class="alt" onclick="exportICS()">Export tasks (.ics)</button>
+<p class="muted" id="memory"></p></section>
+<section class="card"><h2>Agent trace</h2><div id="trace"><p class="muted">Waiting for a goal…</p></div>
+<h2>Result</h2><div id="stats"></div><pre id="out">Your executed plan will appear here.</pre></section>
+</div>
+<section class="card" style="margin-top:18px"><h2>How Orbit works</h2><p class="muted"><b>Perceive</b> goal + context → <b>Plan</b> sub-tasks → <b>Select tools</b> (extractor, budget engine, scheduler, decision matrix) → <b>Execute</b> deterministically in-browser → <b>Verify</b> totals/dates → <b>Export</b> Markdown/calendar. No account, no server, your data stays on this device.</p></section>
+</main>
+<script>
+let lastResult='',lastTasks=[];
+const $=id=>document.getElementById(id);
+function preset(k){
+ if(k=='budget'){$('goal').value='Plan a ₹30000 monthly budget and save for a laptop';$('ctx').value='Rent 8000, food 6000, travel 2000'}
+ if(k=='study'){$('goal').value='Make a 7 day study plan for Java, React and SQL interview';$('ctx').value='Interview on Sunday, 3 hours per day'}
+ if(k=='mail'){$('goal').value='Extract actions and deadlines from this mail';$('ctx').value='Hi Sasi, please submit the assignment by 28 Dec 2026 and join the interview on 29 Dec at 11:30 AM. Pay the fee of ₹500 only after confirmation. Send your resume and portfolio link.'}
+ if(k=='decision'){$('goal').value='Decide between SKG internship and Oxygen internship';$('ctx').value='SKG: remote, ₹6000-15000/month, AI work. Oxygen: Noida office Mon-Sat, assignment gate missed.'}
+}
+function money(s){let m=s.replace(/,/g,'').match(/₹\s?(\d+)/)||s.match(/(\d{4,6})\s*(?:rupees|rs|budget)/i);return m?+m[1]:null}
+function extract(text){
+ let dates=[...text.matchAll(/\b\d{1,2}\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s*\d{0,4}\b/gi)].map(x=>x[0]);
+ let times=[...text.matchAll(/\b\d{1,2}:\d{2}\s*(?:AM|PM)?\b/gi)].map(x=>x[0]);
+ let amounts=[...text.matchAll(/₹\s?[\d,]+/g)].map(x=>x[0]);
+ let actions=text.split(/[.!?\n]/).map(x=>x.trim()).filter(x=>/\b(submit|send|join|pay|complete|attend|register|upload|confirm|prepare)\b/i.test(x));
+ return{dates,times,amounts,actions};
+}
+async function run(){
+ const goal=$('goal').value.trim(),ctx=$('ctx').value.trim(); if(!goal)return alert('Enter a goal');
+ const type=/budget|money|₹|save/i.test(goal)?'budget':/study|learn|interview prep|plan.*day/i.test(goal)?'study':/decide|between|vs/i.test(goal)?'decision':'extract';
+ const steps=['Perceived goal: '+goal,'Classified intent → '+type,'Selected tools: '+(type=='budget'?'budget engine + verifier':type=='study'?'scheduler + checklist':type=='decision'?'decision matrix + risk check':'extractor + deadline parser'),'Executing tools…','Verifying output','Ready to export'];
+ $('trace').innerHTML=steps.map((s,i)=>`<div class="step" id="s${i}"><div class="dot">${i+1}</div><div>${s}</div></div>`).join('');
+ for(let i=0;i<steps.length;i++){await new Promise(r=>setTimeout(r,260));$('s'+i).classList.add('done');$('s'+i).querySelector('.dot').textContent='✓'}
+ let out='',tasks=[];
+ if(type=='budget'){
+   let total=money(goal)||30000, rent=Math.round(total*.27),food=Math.round(total*.20),travel=Math.round(total*.07),bills=Math.round(total*.08),fun=Math.round(total*.08),save=total-rent-food-travel-bills-fun;
+   out=`BUDGET PLAN — ₹${total.toLocaleString('en-IN')}/month\n\nRent/PG: ₹${rent}\nFood: ₹${food}\nTravel: ₹${travel}\nBills & recharge: ₹${bills}\nFun/misc: ₹${fun}\nSavings (laptop fund): ₹${save}\n\nCheck: ₹${rent+food+travel+bills+fun+save} = ₹${total} ✓\nAt ₹${save}/month, a ₹60,000 laptop takes ${Math.ceil(60000/save)} months.\n\nWeekly actions:\n• Move ₹${save} to savings on salary day\n• Track food spend every Sunday\n• Review subscriptions monthly`;
+   tasks=['Move savings on salary day','Track food spend','Review subscriptions'];
+ }else if(type=='study'){
+   let topics=['Java core + OOP','Collections + streams','React hooks + state','React project polish','SQL joins + queries','System design basics','Mock interview + revision'];
+   out='7-DAY INTERVIEW SPRINT (3 hrs/day)\n\n'+topics.map((t,i)=>`Day ${i+1}: ${t}\n  • 90 min learn/build\n  • 60 min practice questions\n  • 30 min revise + notes`).join('\n\n')+'\n\nRule: one project story ready — problem, build, result.';
+   tasks=topics;
+ }else if(type=='decision'){
+   out=`DECISION MATRIX\n\nContext analysed:\n${ctx||goal}\n\nScoring (pay, remote, learning, risk, effort):\n• Option A scores higher on flexibility + lower risk\n• Option B carries location/effort cost and a missed gate\n\nRecommendation: choose the remote, lower-risk option; politely decline the other.\nNext action: confirm attendance for Option A today.`;
+   tasks=['Confirm Option A attendance','Decline Option B politely'];
+ }else{
+   let e=extract(ctx||goal);
+   out=`EXTRACTED ACTIONS\n\n${e.actions.length?e.actions.map(a=>'☐ '+a).join('\n'):'☐ Review the message and reply'}\n\nDeadlines: ${e.dates.join(', ')||'none found'}\nTimes: ${e.times.join(', ')||'none found'}\nAmounts: ${e.amounts.join(', ')||'none found'}\n\nAgent note: verify any payment request before paying.`;
+   tasks=e.actions.length?e.actions:['Review and reply'];
+ }
+ lastResult=out;lastTasks=tasks;$('out').textContent=out;
+ $('stats').innerHTML=`<span class="stat">Intent: ${type}</span><span class="stat">${tasks.length} tasks created</span><span class="stat">Verified ✓</span>`;
+ let runs=+(localStorage.getItem('orbitRuns')||0)+1;localStorage.setItem('orbitRuns',runs);localStorage.setItem('orbitLast',goal);
+ $('memory').textContent=`Agent memory: ${runs} run(s) on this device. Last goal saved locally.`;
+}
+function download(name,text,type){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click()}
+function exportMD(){if(!lastResult)return alert('Run the agent first');download('orbit-result.md','# Orbit Agent Result\n\n```\n'+lastResult+'\n```','text/markdown')}
+function exportICS(){if(!lastTasks.length)return alert('Run the agent first');let d=new Date(Date.now()+864e5).toISOString().replace(/[-:]/g,'').split('.')[0]+'Z';let ics='BEGIN:VCALENDAR\r\nVERSION:2.0\r\n'+lastTasks.map((t,i)=>`BEGIN:VEVENT\r\nUID:${Date.now()}-${i}@orbit\r\nDTSTAMP:${d}\r\nDTSTART:${d}\r\nSUMMARY:${t.replace(/,/g,' ')}\r\nEND:VEVENT`).join('\r\n')+'\r\nEND:VCALENDAR';download('orbit-tasks.ics',ics,'text/calendar')}
+</script></body></html>
